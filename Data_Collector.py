@@ -4,8 +4,10 @@ import argparse
 import csv
 import json
 import math
+import os
 import socket
 import time
+from datetime import datetime
 
 # ============================================================
 # PI CLIENT
@@ -97,6 +99,11 @@ EXPECTED_PRESSURE_CHANNELS = ("ch0", "ch1", "ch2")
 
 # Sensor receiver
 UDP_PORT = 5005
+
+# All CSV files are saved in this folder, inside the current
+# working directory (the GitHub repo folder). It is created
+# automatically if it does not exist.
+DATA_DIR = "Data"
 
 # Controller update rate
 CONTROL_RATE = 50.0
@@ -218,6 +225,22 @@ def save_data_to_csv(
     if not data:
         print("[csv] No sensor data was collected.")
         return
+
+    # --------------------------------------------------------
+    # Put the file inside the Data folder
+    # --------------------------------------------------------
+    #
+    # Only the file name is kept, so "--output run1.csv"
+    # becomes ./Data/run1.csv.
+
+    data_dir = os.path.join(os.getcwd(), DATA_DIR)
+
+    os.makedirs(data_dir, exist_ok=True)
+
+    filename = os.path.join(
+        data_dir,
+        os.path.basename(filename)
+    )
 
     # --------------------------------------------------------
     # Collect every possible column
@@ -348,11 +371,24 @@ def main():
 
     parser.add_argument(
         "--output",
-        default="sensor_data.csv",
-        help="Output CSV filename"
+        default=None,
+        help=(
+            "Output CSV filename, saved inside ./Data "
+            "(default: sensor_data_YYYYMMDD_HHMMSS.csv)"
+        )
     )
 
     args = parser.parse_args()
+
+    # A timestamped default name means each run gets its own
+    # file instead of overwriting the previous one.
+    if args.output is None:
+        args.output = datetime.now().strftime(
+            "sensor_data_%Y%m%d_%H%M%S.csv"
+        )
+
+    if not args.output.lower().endswith(".csv"):
+        args.output += ".csv"
 
     # --------------------------------------------------------
     # UDP sensor receiver
@@ -409,7 +445,10 @@ def main():
     print(f"Pi CAN bridge: {args.pi}:{args.pi_port}")
 
     print()
-    print(f"CSV output: {args.output}")
+    print(
+        "CSV output: "
+        f"{os.path.join(os.getcwd(), DATA_DIR, os.path.basename(args.output))}"
+    )
 
     print()
     print("Waiting for sensor data...")
@@ -576,4 +615,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
